@@ -1,11 +1,10 @@
 .gradle/
 .kotlin/
-.idea/
-.env
-.env.*.local
 build/
-**/build/
-out/
+.idea/
 *.iml
-.DS_Store
-__pycache__/
+out/
+.env
+.env.*
+!.env.example
+local.properties

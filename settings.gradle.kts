@@ -1,3 +1,16 @@
-rootProject.name = "knowledge-repetition"
+pluginManagement {
+    repositories {
+        gradlePluginPortal()
+        mavenCentral()
+    }
+}
 
-include(":app", ":notes", ":assessment", ":scheduling", ":infrastructure")
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        mavenCentral()
+    }
+}
+
+rootProject.name = "mind-trace"
+include("notes", "assessment", "scheduling", "users", "app")

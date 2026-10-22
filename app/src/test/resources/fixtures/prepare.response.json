@@ -1,0 +1,1 @@
+{"sufficient":true,"topic":"Kafka offsets","aspects":[{"title":"Consumer offsets","knowledgeItems":[{"description":"Meaning of an offset","criteria":["position of a record in a partition"],"expectedAnswer":"An offset is the position of a record in a partition.","weight":1,"required":true,"sourceFragments":["position of a record in a partition"]}]}]}
