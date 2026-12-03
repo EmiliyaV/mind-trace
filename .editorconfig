@@ -1,0 +1,12 @@
+root = true
+
+[*.{kt,kts}]
+ktlint_code_style = intellij_idea
+ktlint_standard_no-wildcard-imports = disabled
+ktlint_standard_function-signature = disabled
+ktlint_standard_argument-list-wrapping = disabled
+ktlint_standard_parameter-list-wrapping = disabled
+ktlint_standard_max-line-length = disabled
+
+[{JdbcReviews,JdbcSchedules}.kt]
+ktlint_standard_filename = disabled

@@ -1,7 +1,6 @@
 plugins {
-    kotlin("jvm")
-    kotlin("plugin.serialization")
     application
+    alias(libs.plugins.kotlin.jvm)
 }
 
 kotlin {
@@ -9,20 +8,45 @@ kotlin {
 }
 
 dependencies {
+    implementation(project(":grpc-contracts"))
+    implementation(libs.grpc.netty)
+    implementation(libs.kafka.clients)
+    testImplementation(project(":ai-service"))
+    testImplementation(libs.testcontainers.kafka)
+    implementation(libs.ktor.server.core)
+    implementation(libs.ktor.server.netty)
+    implementation(libs.ktor.server.content.negotiation)
+    implementation(libs.ktor.server.status.pages)
+    implementation(libs.ktor.server.call.logging)
+    implementation(libs.ktor.server.auth)
+    implementation(libs.ktor.serialization.jackson)
+    implementation(libs.jackson.kotlin)
+    implementation(libs.jackson.jsr310)
+    implementation(libs.kotlinx.coroutines)
+    implementation(libs.hikari)
+    implementation(libs.flyway.core)
+    implementation(libs.java.jwt)
+    runtimeOnly(libs.flyway.postgresql)
+    runtimeOnly(libs.postgresql)
+    runtimeOnly(libs.logback.classic)
+    testImplementation(libs.ktor.server.test.host)
+    testImplementation(libs.testcontainers.junit)
+    testImplementation(libs.testcontainers.postgresql)
     implementation(project(":notes"))
     implementation(project(":assessment"))
     implementation(project(":scheduling"))
-    implementation(project(":infrastructure"))
-    implementation("io.ktor:ktor-server-core-jvm:3.6.0")
-    implementation("io.ktor:ktor-server-netty-jvm:3.6.0")
-    implementation("io.ktor:ktor-server-content-negotiation-jvm:3.6.0")
-    implementation("io.ktor:ktor-serialization-kotlinx-json-jvm:3.6.0")
-    implementation("io.ktor:ktor-server-status-pages-jvm:3.6.0")
-    implementation("io.ktor:ktor-server-call-logging-jvm:3.6.0")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
-    implementation("ch.qos.logback:logback-classic:1.5.20")
+    implementation(project(":users"))
+    testImplementation(platform(libs.junit.bom))
+    testImplementation(kotlin("test-junit5"))
+    testRuntimeOnly(libs.junit.jupiter.engine)
+    testRuntimeOnly(libs.junit.platform.launcher)
+}
+
+tasks.test {
+    useJUnitPlatform()
 }
 
 application {
-    mainClass.set("dev.repetition.app.ApplicationKt")
+    mainClass.set("io.github.emiliyav.mindtrace.app.MainKt")
+    applicationName = "app"
 }

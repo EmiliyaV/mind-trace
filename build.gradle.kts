@@ -1,12 +1,16 @@
 plugins {
-    kotlin("jvm") version "2.4.21" apply false
-    kotlin("plugin.serialization") version "2.4.21" apply false
+    alias(libs.plugins.kotlin.jvm) apply false
+    alias(libs.plugins.ktlint) apply false
+}
+
+subprojects {
+    apply(plugin = "org.jlleitschuh.gradle.ktlint")
+    configure<org.jlleitschuh.gradle.ktlint.KtlintExtension> {
+        filter { exclude { it.file.toPath().startsWith(layout.buildDirectory.get().asFile.toPath()) } }
+    }
 }
 
 allprojects {
-    group = "dev.repetition"
-    version = "0.1.0"
-    repositories {
-        mavenCentral()
-    }
+    group = "io.github.emiliyav.mindtrace"
+    version = "0.1.0-SNAPSHOT"
 }

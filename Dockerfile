@@ -1,10 +1,12 @@
-FROM gradle:9.7.0-jdk21 AS build
+FROM eclipse-temurin:21-jdk AS build
 WORKDIR /workspace
 COPY . .
-RUN gradle :scheduling:test :assessment:test :notes:test :infrastructure:test :app:installDist --no-daemon
+RUN sed -i 's/\r$//' gradlew && chmod +x gradlew && ./gradlew --no-daemon :app:installDist
 
 FROM eclipse-temurin:21-jre
-WORKDIR /opt/app
-COPY --from=build /workspace/app/build/install/app/ /opt/app/
+WORKDIR /opt/mindtrace
+RUN groupadd --system mindtrace && useradd --system --gid mindtrace --home-dir /opt/mindtrace mindtrace
+COPY --from=build --chown=mindtrace:mindtrace /workspace/app/build/install/app/ ./
+USER mindtrace
 EXPOSE 8080
-ENTRYPOINT ["/opt/app/bin/app"]
+ENTRYPOINT ["/opt/mindtrace/bin/app"]

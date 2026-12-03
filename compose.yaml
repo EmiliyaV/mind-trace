@@ -1,66 +1,115 @@
 services:
-  postgres:
-    image: postgres:17
-    restart: unless-stopped
+  db:
+    image: postgres:16-alpine
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB is required}
-      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER is required}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
-      TZ: ${TZ:-UTC}
+      POSTGRES_DB: ${DB_NAME:-mindtrace}
+      POSTGRES_USER: ${DB_USER:-mindtrace}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
     ports:
-      - "127.0.0.1:${POSTGRES_PORT:-5433}:5432"
+      - "127.0.0.1:${DB_HOST_PORT:-5433}:5432"
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - mindtrace-db:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    stop_grace_period: 30s
+
+  kafka:
+    image: apache/kafka:3.9.1
+    environment:
+      KAFKA_NODE_ID: "1"
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:29093
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:29093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "1"
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: "0"
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+    volumes:
+      - mindtrace-kafka:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD", "/opt/kafka/bin/kafka-topics.sh", "--bootstrap-server", "localhost:9092", "--list"]
       interval: 5s
       timeout: 5s
-      retries: 20
+      retries: 12
+      start_period: 20s
+    stop_grace_period: 30s
 
-  app:
-    build: .
-    restart: unless-stopped
+  ai-service:
+    build:
+      context: .
+      dockerfile: ai-service/Dockerfile
     environment:
-      SERVER_HOST: 0.0.0.0
-      SERVER_PORT: 8080
-      DATABASE_HOST: postgres
-      DATABASE_PORT: 5432
-      DATABASE_NAME: ${POSTGRES_DB:?POSTGRES_DB is required}
-      DATABASE_USER: ${POSTGRES_USER:?POSTGRES_USER is required}
-      DATABASE_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
-      TZ: ${TZ:-UTC}
-      LLM_CHAT_COMPLETIONS_URL: ${LLM_CHAT_COMPLETIONS_URL:?Set LLM_CHAT_COMPLETIONS_URL in .env}
-      LLM_MODEL: ${LLM_MODEL:?Set LLM_MODEL in .env}
-      LLM_API_KEY: ${LLM_API_KEY:?Set LLM_API_KEY in .env}
-      LLM_TIMEOUT_MS: ${LLM_TIMEOUT_MS:-30000}
-      TRANSCRIPTION_BASE_URL: http://transcription:8000
-      TRANSCRIPTION_TIMEOUT_MS: ${TRANSCRIPTION_TIMEOUT_MS:-180000}
-    ports:
-      - "127.0.0.1:${APP_PORT:-8080}:8080"
-    depends_on:
-      postgres:
-        condition: service_healthy
-      transcription:
-        condition: service_healthy
+      LLM_ENDPOINT: ${LLM_ENDPOINT:-}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+      LLM_TIMEOUT_SECONDS: ${LLM_TIMEOUT_SECONDS:-60}
+    healthcheck:
+      test: ["CMD", "/opt/mindtrace/bin/ai-service", "healthcheck"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+    stop_grace_period: 25s
 
-  transcription:
-    build: ./transcription-service
-    restart: unless-stopped
+  speech-service:
+    build:
+      context: .
+      dockerfile: speech-service/Dockerfile
     environment:
       WHISPER_MODEL: ${WHISPER_MODEL:-base}
-      WHISPER_DEVICE: ${WHISPER_DEVICE:-cpu}
-      WHISPER_COMPUTE_TYPE: ${WHISPER_COMPUTE_TYPE:-int8}
-      WHISPER_LANGUAGE: ${WHISPER_LANGUAGE:-}
-      WHISPER_MODEL_DIR: /models
+      WHISPER_PARALLELISM: ${WHISPER_PARALLELISM:-1}
     volumes:
-      - whisper_models:/models
+      - mindtrace-whisper:/models
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=2)"]
-      interval: 10s
-      timeout: 5s
-      retries: 50
-      start_period: 120s
+      test: ["CMD", "python", "server.py", "healthcheck"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+      start_period: 5m
+    stop_grace_period: 25s
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/${DB_NAME:-mindtrace}
+      DB_USER: ${DB_USER:-mindtrace}
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      DB_POOL_SIZE: ${DB_POOL_SIZE:-8}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      APP_PORT: "8080"
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      AI_TARGET: ai-service:9090
+      AI_TIMEOUT_SECONDS: ${AI_TIMEOUT_SECONDS:-65}
+      SPEECH_TARGET: speech-service:9091
+      SPEECH_TIMEOUT_SECONDS: ${SPEECH_TIMEOUT_SECONDS:-120}
+    ports:
+      - "${APP_BIND:-127.0.0.1}:${APP_HOST_PORT:-8080}:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      ai-service:
+        condition: service_healthy
+      speech-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "/opt/mindtrace/bin/app", "healthcheck"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+      start_period: 10s
+    stop_grace_period: 40s
 
 volumes:
-  postgres_data:
-  whisper_models:
+  mindtrace-db:
+  mindtrace-kafka:
+  mindtrace-whisper:
