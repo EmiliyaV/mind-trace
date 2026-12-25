@@ -13,6 +13,9 @@ import androidx.compose.ui.text.input.*
 import androidx.compose.ui.unit.dp
 import kotlinx.serialization.json.*
 
+@Composable
+expect fun Model.audioControls()
+
 private val ink = Color(0xff183c40)
 private val teal = Color(0xff126b64)
 private val mist = Color(0xffeff5f2)
@@ -38,7 +41,7 @@ fun App(host: String, model: Model? = null) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween) {
                             Text("●  Mind Trace", color = teal, fontWeight = FontWeight.Bold)
-                            TextButton(onClick = ::back, enabled = busy.isEmpty() && page != Page.LOGIN) {
+                            TextButton(onClick = ::back, enabled = (busy.isEmpty() || polling) && page != Page.LOGIN) {
                                 Text(when(page) {
                                     Page.LOGIN -> ""
                                     Page.LIST -> "Выйти"
@@ -48,6 +51,7 @@ fun App(host: String, model: Model? = null) {
                         }
                         if (busy.isNotEmpty()) {
                             LinearProgressIndicator(Modifier.fillMaxWidth())
+                            if (recording) Button(onClick = { recording = false }) { Text("Завершить запись · $seconds с") }
                             Text(busy, Modifier.padding(vertical = 8.dp))
                         }
                         if (message.isNotBlank()) {
@@ -83,7 +87,7 @@ fun App(host: String, model: Model? = null) {
 }
 
 @Composable
-private fun Model.action(label: String, primary: Boolean = false, valid: Boolean = true, click: () -> Unit) {
+internal fun Model.action(label: String, primary: Boolean = false, valid: Boolean = true, click: () -> Unit) {
     val modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
     val enabled = busy.isEmpty() && valid
     if (primary) Button(click, modifier, enabled) { Text(label) }
@@ -114,13 +118,13 @@ private fun card(title: String, detail: String, click: (() -> Unit)? = null) {
 @Composable
 private fun Model.auth() {
     val register = page == Page.REGISTER
-    val address = host.trim().matches(Regex("https?://[^/ ?#]+/?"))
+    val address = validHost(host)
     val mail = email.trim().matches(Regex("[^ @]+@[^ @]+[.][^ @]+"))
     val valid = password.length in (if (register) 12 else 1)..256
     Text("Сохраняйте конспекты и проверяйте, что удалось запомнить.")
     field("Электронная почта", email, if (!mail) "Например, name@example.org" else "") { email = it }
     field("Пароль", password, if (register && !valid) "От 12 до 256 символов" else "", secret = true) { password = it }
-    field("Адрес сервера", host, if (!address) "Укажите адрес с http:// или https://" else "") { host = it }
+    field("Адрес сервера", host, if (!address) "Укажите http:// или https://, имя сервера и порт от 1 до 65535, если нужен" else "") { host = it }
     action(if (register) "Зарегистрироваться" else "Войти", true, valid && address && mail) { login() }
     if (!register) action("Создать аккаунт") { go(Page.REGISTER) }
 }
@@ -129,6 +133,19 @@ private fun Model.auth() {
 private fun Model.library() {
     Text(email, color = teal)
     action("+ Новый конспект", true) { edit(true) }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text("Напоминания в приложении", Modifier.weight(1f))
+        Switch(checked = reminders, enabled = busy.isEmpty(), onCheckedChange = {
+            reminders = it
+            if (it) refresh() else due = emptyList()
+        })
+    }
+    if (reminders) due.forEach { reminder ->
+        val item = notes.find { it.str("id") == reminder.str("noteId") } ?: return@forEach
+        val days = reminder.str("overdueDays").toIntOrNull() ?: 0
+        val whenDue = if (days > 0) "Просрочено на $days дн." else "Повторить сегодня"
+        card(whenDue, item.obj("currentVersion").str("title") + " →") { open(item) }
+    }
     action("Расписание повторений") { history(Page.PLAN) }
     action("Обновить список") { refresh() }
     if (notes.isEmpty() && busy.isEmpty() && message.isEmpty()) card("Здесь пока пусто", "Создайте первый конспект для самопроверки.")
@@ -144,6 +161,7 @@ private fun Model.editor() {
     val bodyOk = content.isNotBlank() && content.length <= 50000
     field("Название", title, if (!titleOk) "Введите название до 200 символов" else "") { title = it }
     field("Материал", content, if (!bodyOk) "Введите текст до 50 000 символов" else "", 7) { content = it }
+    if (message.isNotBlank()) action("Проверить сохранение") { checkSaved() }
     action("Сохранить", true, titleOk && bodyOk) { save() }
 }
 
@@ -178,7 +196,7 @@ private fun Model.records() {
             Page.PLAN -> {
                 val item = notes.find { it.str("id") == row.str("noteId") }
                 card(item?.obj("currentVersion")?.str("title") ?: "Повторения",
-                    row.rows("repetitions").joinToString("\n") { it.str("dueDate") + " · " + it.str("status").label() }) {
+                    row.rows("repetitions").filterNot { it.str("status") == "CANCELLED" }.joinToString("\n") { it.str("dueDate") + " · " + it.str("status").label() }) {
                     if (item != null) open(item)
                 }
             }
@@ -195,15 +213,26 @@ private fun Model.attempt() {
     Text(status.label(), color = teal)
     val result = session.obj("result")
     if (result.isNotEmpty()) {
-        card("Оценка · " + result.str("score"), result.str("explanation"))
+        card("Оценка · " + result.str("score") + "%", result.str("explanation"))
         result.rows("knowledgeScores").forEach { card("Балл · " + it.str("score"), it.str("explanation")) }
     }
     when (status) {
         "FREE_RECALL", "QUESTIONING" -> {
             Text(session.obj("pendingQuestion").str("text").ifEmpty { "Перескажите материал своими словами по памяти." })
-            field("Ваш ответ", answer, lines = 5) { answer = it }
-            action("Отправить ответ", true, answer.isNotBlank()) { review("answers") }
-            action("Поставить на паузу", valid = answer.isEmpty()) { review("interrupt") }
+            val audio = clip
+            if (audio == null) {
+                field("Ваш ответ", answer, lines = 3) { answer = it }
+                action("Отправить ответ", true, answer.isNotBlank()) { review("answers") }
+                if (answer.isEmpty()) {
+                    Text("Голосовой ответ · запись до 10 минут или файл до 20 МиБ")
+                    audioControls()
+                }
+            } else {
+                card("Аудио готово", "${audio.type} · ${(audio.bytes.size + 1023) / 1024} КиБ")
+                action("Отправить на распознавание", true) { review("audio") }
+                action("Убрать аудио") { confirm = "Убрать аудио?" }
+            }
+            action("Поставить на паузу", valid = !hasDraft) { review("interrupt") }
         }
         "INTERRUPTED", "FAILED" -> action("Возобновить", true) { review("resume") }
         "INCOMPLETE" -> {
@@ -213,7 +242,7 @@ private fun Model.attempt() {
         "ANALYZING", "EVALUATING" -> action("Продолжить анализ") { review("advance") }
     }
     action("Обновить проверку") { review("get") }
-    if (status !in listOf("COMPLETED", "ABANDONED") && answer.isEmpty()) {
+    if (status !in listOf("COMPLETED", "ABANDONED") && !hasDraft) {
         action("Завершить досрочно") { confirm = "Остановить проверку?" }
     }
     session.rows("answers").forEach { card("Ваш ответ", it.str("text")) }

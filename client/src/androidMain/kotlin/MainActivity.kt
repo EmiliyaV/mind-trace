@@ -13,6 +13,11 @@ class ClientViewModel : ViewModel() {
 }
 
 class MainActivity : ComponentActivity() {
+    override fun onStop() {
+        ViewModelProvider(this)[ClientViewModel::class.java].model.recording = false
+        super.onStop()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val model = ViewModelProvider(this)[ClientViewModel::class.java].model
