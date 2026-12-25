@@ -1,0 +1,45 @@
+plugins {
+    kotlin("multiplatform") version "2.1.21"
+    id("org.jetbrains.kotlin.plugin.compose") version "2.1.21"
+    id("org.jetbrains.compose") version "1.8.2"
+    id("com.android.application") version "8.9.2"
+}
+
+kotlin {
+    androidTarget()
+    jvm("desktop")
+    sourceSets {
+        commonMain.dependencies {
+            implementation(compose.material3)
+            implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
+            implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.1")
+        }
+        androidMain.dependencies {
+            implementation("androidx.activity:activity-compose:1.10.1")
+        }
+        val desktopMain by getting {
+            dependencies {
+                implementation(compose.desktop.currentOs)
+                implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.10.2")
+            }
+        }
+    }
+}
+android {
+    namespace = "io.mindtrace.client"
+    compileSdk = 35
+    defaultConfig {
+        minSdk = 26
+        targetSdk = 35
+        versionCode = 1
+        versionName = "1.0"
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_21
+        targetCompatibility = JavaVersion.VERSION_21
+    }
+}
+compose.desktop.application { mainClass = "io.mindtrace.client.MainKt" }
+
+kotlin.sourceSets.named("androidMain") { kotlin.srcDir("src/jvmShared") }
+kotlin.sourceSets.named("desktopMain") { kotlin.srcDir("src/jvmShared") }

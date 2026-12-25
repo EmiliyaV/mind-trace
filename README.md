@@ -1,5 +1,66 @@
 # Mind Trace
 
+## ЛР4 · Android и Desktop
+
+В корне репозитория выполняйте команды PowerShell. Нужны JDK 21, Docker Desktop с Linux containers и для Android SDK 35 с Build Tools 35.0.0 и Platform Tools. Проект клиента находится в `client`, Gradle Wrapper общий с backend.
+
+### Локальный стенд без внешнего LLM
+
+Если файла .env ещё нет, создайте его один раз.
+
+```powershell
+if (!(Test-Path .env)) {
+    "DB_PASSWORD=$([guid]::NewGuid().ToString('N'))`nJWT_SECRET=$([guid]::NewGuid().ToString('N'))$([guid]::NewGuid().ToString('N'))" | Set-Content .env -Encoding ascii
+}
+docker --context desktop-linux compose -f compose.yaml -f compose.demo.yaml up -d --build --wait
+docker --context desktop-linux compose -f compose.yaml -f compose.demo.yaml ps
+curl.exe http://127.0.0.1:8080/health
+```
+
+В командах с Docker на Windows используйте контекст desktop-linux, если DOCKER_HOST указывает на недоступный localhost:2375. На Linux опустите `--context desktop-linux`. При первом старте требуется интернет для зависимостей и модели распознавания речи. У демонстрационного стенда шесть сервисов. Локальный HTTP-сервис fixture подставляет ответы из тестов ЛР3 вместо вызовов LLM. Поддерживаемый текст приведён в [сценариях](USE_CASES.md). Сервер хранит данные в PostgreSQL. Для остановки используйте ту же команду Compose с `down` вместо `up -d --build --wait`.
+
+### Desktop
+
+```powershell
+.\gradlew.bat -p client run
+```
+
+На Linux используйте `sh gradlew -p client run`. Оставьте адрес http://127.0.0.1:8080 для локального запуска. Создайте аккаунт в приложении, указав email и пароль от 12 символов. Подтверждение почты не требуется. Для синхронизации войдите на телефоне под тем же аккаунтом и обновите список.
+
+### Android
+
+Откройте client в Android Studio с Gradle JDK 21 или задайте ANDROID_HOME и выполните команды ниже. Для SDK в стандартной папке замените первую строку на `$env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"`. В копии SDK установлен в .sdk. Подключите телефон с Android 8 или новее и включённой отладкой по USB.
+
+```powershell
+$env:ANDROID_HOME = "$PWD\.sdk"
+$adb = "$env:ANDROID_HOME\platform-tools\adb.exe"
+.\gradlew.bat -p client assembleDebug
+& $adb devices
+& $adb reverse tcp:8080 tcp:8080
+& $adb install -r client/build/outputs/apk/debug/MindTraceClient-debug.apk
+& $adb shell am start -n io.mindtrace.client/.MainActivity
+```
+
+При USB-пробросе используйте http://127.0.0.1:8080. После переподключения повторите adb reverse. Для эмулятора без проброса укажите http://10.0.2.2:8080. HTTP разрешён для учебного запуска в локальной сети. На сервере используйте HTTPS.
+
+### Сервер для демонстрации ×1,2
+
+На VPS с Docker Engine и Compose v2 разместите репозиторий. Укажите A-запись домена на адрес VPS, откройте входящие TCP 80 и 443. В корне новой копии создайте отдельный .env, заменив имя узла на своё.
+
+```sh
+umask 077
+test -e .env || printf 'DOMAIN=%s\nDB_PASSWORD=%s\nJWT_SECRET=%s\n' demo.example.org "$(openssl rand -hex 24)" "$(openssl rand -hex 32)" > .env
+docker compose -f compose.yaml -f compose.demo.yaml -f compose.server.yaml up -d --build --wait
+curl https://demo.example.org/health
+```
+
+Caddy получает сертификат и передаёт запросы приложению по внутренней сети Docker. Для проверки на телефоне отключите USB, выберите мобильный интернет, введите HTTPS-адрес домена без /health и повторите сценарии. Тестовые аккаунты локального стенда и сервера создаются отдельно. Заглушка остаётся включённой для защиты без внешних затрат.
+
+### Устройство клиента
+
+В commonMain находятся экраны Compose Material 3, состояние Model, проверки ввода и вызовы REST. В jvmShared обе платформы используют HttpURLConnection с таймаутами и Dispatchers.IO. Состояние изменяется в основном потоке. На Android ViewModel переживает пересоздание Activity при смене ориентации. После завершения процесса нужен повторный вход. На Desktop модель живёт в окне. Токен хранится в памяти. Повторные нажатия блокируются на время запроса. Для повторной отправки ответа после обрыва используется тот же UUID.
+
+[Сценарии защиты](USE_CASES.md) · [Снимки экранов](screens/). Файлы android-* сняты на телефоне, остальные на Desktop.
 ## Запуск ЛР2 и ЛР3
 
 Для локального запуска нужны Docker и Compose v2. Создайте `.env` по `.env.example` и заполните `DB_PASSWORD` и `JWT_SECRET`. Для ручной проверки с LLM задайте `LLM_ENDPOINT`, `LLM_MODEL` и `LLM_API_KEY`. Для нестандартного таймаута провайдера задайте `AI_TIMEOUT_SECONDS` немного больше `LLM_TIMEOUT_SECONDS`.

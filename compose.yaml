@@ -8,7 +8,7 @@ services:
     ports:
       - "127.0.0.1:${DB_HOST_PORT:-5433}:5432"
     volumes:
-      - mindtrace-db:/var/lib/postgresql/data
+      - lab4-db:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
       interval: 3s
@@ -32,7 +32,7 @@ services:
       KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
       KAFKA_LOG_DIRS: /var/lib/kafka/data
     volumes:
-      - mindtrace-kafka:/var/lib/kafka/data
+      - lab4-kafka:/var/lib/kafka/data
     healthcheck:
       test: ["CMD", "/opt/kafka/bin/kafka-topics.sh", "--bootstrap-server", "localhost:9092", "--list"]
       interval: 5s
@@ -110,6 +110,6 @@ services:
     stop_grace_period: 40s
 
 volumes:
-  mindtrace-db:
-  mindtrace-kafka:
+  lab4-db:
+  lab4-kafka:
   mindtrace-whisper:

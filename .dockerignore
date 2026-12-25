@@ -8,3 +8,9 @@
 .env.*
 !.env.example
 screens
+
+.sdk
+.progress
+client
+source.zip
+*.md
