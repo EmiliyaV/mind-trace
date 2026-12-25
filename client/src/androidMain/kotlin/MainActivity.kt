@@ -8,7 +8,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 
 class ClientViewModel : ViewModel() {
-    val model = Model("http://127.0.0.1:8080")
+    val model = Model(BuildConfig.API_URL)
     override fun onCleared() = model.close()
 }
 
