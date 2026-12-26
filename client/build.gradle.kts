@@ -1,4 +1,5 @@
 import java.net.URI
+import java.util.Properties
 
 plugins {
     kotlin("multiplatform") version "2.1.21"
@@ -28,7 +29,11 @@ kotlin {
         }
     }
 }
-val apiUrl = providers.gradleProperty("mindTraceApi").orElse("http://127.0.0.1:8080").get()
+val localSettings = Properties()
+val localFile = file("local.properties")
+if (localFile.exists()) localFile.inputStream().use { localSettings.load(it) }
+val apiUrl = providers.gradleProperty("mindTraceApi")
+    .orElse(localSettings.getProperty("mindTraceApi", "http://127.0.0.1:8080")).get()
 val endpoint = URI(apiUrl)
 require(endpoint.scheme in listOf("https", "http") && endpoint.host != null &&
     endpoint.path in listOf("", "/") && endpoint.port in -1..65535 && endpoint.port != 0 &&
