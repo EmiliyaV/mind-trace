@@ -1,0 +1,14 @@
+.gradle/
+.kotlin/
+build/
+.idea/
+*.iml
+out/
+.env
+.env.*
+!.env.example
+local.properties
+
+
+__pycache__/
+speech-service/speech_pb2*.py
