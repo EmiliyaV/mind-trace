@@ -1,0 +1,16 @@
+.git
+.gradle
+.kotlin
+.idea
+**/build
+**/__pycache__
+.env
+.env.*
+!.env.example
+screens
+
+.sdk
+.progress
+client
+source.zip
+*.md

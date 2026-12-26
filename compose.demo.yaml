@@ -1,0 +1,13 @@
+services:
+  ai-service:
+    environment:
+      LLM_ENDPOINT: http://127.0.0.1:8099/chat/completions
+      LLM_API_KEY: local-demo
+      LLM_MODEL: fixture
+  fixture:
+    image: python:3.11-slim
+    network_mode: service:ai-service
+    command: ["python", "/demo.py"]
+    volumes:
+      - ./client/demo.py:/demo.py:ro
+      - ./app/src/test/resources/fixtures:/fixtures:ro

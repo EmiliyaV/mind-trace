@@ -1,0 +1,18 @@
+syntax = "proto3";
+
+package mindtrace.v1;
+option java_package = "io.github.emiliyav.mindtrace.contracts";
+option java_multiple_files = true;
+
+service Speech {
+  rpc Transcribe (TranscribeRequest) returns (TranscribeReply);
+}
+
+message TranscribeRequest {
+  bytes audio = 1;
+  string content_type = 2;
+}
+
+message TranscribeReply {
+  string text = 1;
+}
