@@ -60,3 +60,8 @@ compose.desktop.application { mainClass = "io.mindtrace.client.MainKt" }
 
 kotlin.sourceSets.named("androidMain") { kotlin.srcDir("src/jvmShared") }
 kotlin.sourceSets.named("desktopMain") { kotlin.srcDir("src/jvmShared") }
+
+compose.desktop.application.nativeDistributions {
+    packageName = "MindTrace"
+    modules("java.desktop", "java.logging", "java.management", "jdk.crypto.ec", "jdk.unsupported", "jdk.accessibility")
+}

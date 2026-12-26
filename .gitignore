@@ -12,3 +12,9 @@ local.properties
 
 __pycache__/
 speech-service/speech_pb2*.py
+
+.progress/
+source.zip
+.sdk/
+
+home-server/laptop/server.txt
