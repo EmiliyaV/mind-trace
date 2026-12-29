@@ -1,0 +1,11 @@
+.git
+.gradle
+.kotlin
+.idea
+**/build
+**/__pycache__
+.env
+.env.*
+!.env.example
+**/*.py
+screens
